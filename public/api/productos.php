@@ -14,7 +14,7 @@ use services\UsersService;
 header('Content-Type: application/json; charset=utf-8');
 
 
-function responder(int $codigo, $datos = null): void
+function responder(int $codigo, $datos = null): never
 {
     http_response_code($codigo);
     if ($datos !== null) {
@@ -51,6 +51,64 @@ function productoToArray(Producto $p): array
 }
 
 
+function autenticar(UsersService $usersService): User
+{
+    $usuario = $_SERVER['PHP_AUTH_USER'] ?? null;
+    $password = $_SERVER['PHP_AUTH_PW'] ?? null;
+
+    // Obtener las cabeceras HTTP directamente
+    $authHeader = '';
+
+    if (function_exists('getallheaders')) {
+        foreach (getallheaders() as $nombre => $valor) {
+            if (strcasecmp($nombre, 'Authorization') === 0) {
+                $authHeader = $valor;
+                break;
+            }
+        }
+    }
+
+    if ($authHeader === '') {
+        $authHeader = $_SERVER['HTTP_AUTHORIZATION']
+            ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
+            ?? '';
+    }
+
+    if (($usuario === null || $password === null) && $authHeader !== '') {
+        if (stripos($authHeader, 'Basic ') === 0) {
+            $credenciales = base64_decode(substr($authHeader, 6), true);
+
+            if ($credenciales !== false && strpos($credenciales, ':') !== false) {
+                [$usuario, $password] = explode(':', $credenciales, 2);
+            }
+        }
+    }
+
+    if ($usuario === null || $password === null) {
+        header('WWW-Authenticate: Basic realm="API Productos"');
+        responder(401, ['error' => 'Debes autenticarte']);
+    }
+
+    try {
+        return $usersService->authenticate($usuario, $password);
+    } catch (Exception $e) {
+        header('WWW-Authenticate: Basic realm="API Productos"');
+        responder(401, ['error' => 'Usuario o contraseña incorrectos']);
+    }
+}
+
+
+function exigirAdmin(User $user): void
+{
+    if ($user->rol !== 'admin') {
+        responder(403, [
+            'error' => 'No tienes permisos para esta operación'
+        ]);
+    }
+}
+
+
+
 
 
 
@@ -64,19 +122,7 @@ try {
 
 $metodo = $_SERVER['REQUEST_METHOD'];
 
-// Obtener las credenciales de autenticación
-$usuario = $_SERVER['PHP_AUTH_USER'] ?? null;
-$password = $_SERVER['PHP_AUTH_PW'] ?? null;
 
-$userAutenticado = null;
-
-if ($usuario !== null && $password !== null) {
-    try {
-        $userAutenticado = $usersService->authenticate($usuario, $password);
-    } catch (Throwable $e) {
-        $userAutenticado = null;
-    }
-}
 
 
 $id = $_GET['id'] ?? null;
@@ -90,6 +136,7 @@ try {
 
         case 'GET':
             if ($id !== null) {
+                 autenticar($usersService);
                // GET ?id=UUID -> obtener un producto
                 $producto = $productosService->findById($id);
 

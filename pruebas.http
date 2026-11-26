@@ -1,0 +1,10 @@
+### Obtener todos los productos (público)
+GET http://localhost:8080/api/productos.php
+
+### Obtener un producto concreto (sin autenticación)
+GET http://localhost:8080/api/productos.php?id=14ac3699-4c40-4dd5-9910-058048cd7a9d
+
+### Obtener un producto concreto (con autenticación)
+### Prueba de autenticación
+GET http://localhost:8080/api/productos.php?id=14ac3699-4c40-4dd5-9910-058048cd7a9d
+Authorization: Basic YWRtaW46UmVsb2plczIwMjY=

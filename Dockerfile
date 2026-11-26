@@ -8,6 +8,7 @@ RUN apt-get update && apt-get install -y \
     git \
     && docker-php-ext-install pdo pdo_pgsql \
     && a2enmod rewrite \
+    && a2enmod headers \
     && rm -rf /var/lib/apt/lists/*
 
 # Instalar Composer
@@ -25,3 +26,6 @@ WORKDIR /var/www/html
 
 # Copiar el proyecto
 COPY . /var/www/html/
+
+RUN echo 'SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1' >> /etc/apache2/conf-available/auth-headers.conf \
+    && a2enconf auth-headers
