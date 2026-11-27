@@ -66,3 +66,11 @@ VALUES
     2,
     (SELECT id FROM categorias WHERE nombre = 'Automatico')
 );
+
+    INSERT INTO usuarios (nombre, email, password, rol)
+    VALUES (
+    'user',
+    'user@relojes.local',
+    '$2y$10$qeNOppMNMjTbLwQz20n6ueF.97sc844q4URwiTqHWPIUc7hi/wYp.',
+    'user'
+);

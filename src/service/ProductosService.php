@@ -72,6 +72,42 @@ class ProductosService
 
         return $producto;
     }
+// Buscar productos por marca o modelo
+public function search($termino)
+{
+    $stmt = $this->pdo->prepare(
+        "SELECT * FROM productos
+         WHERE marca ILIKE :termino OR modelo ILIKE :termino
+         ORDER BY id ASC"
+    );
+
+    $stmt->execute([
+        'termino' => '%' . $termino . '%'
+    ]);
+
+    $productos = [];
+
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $producto = new Producto(
+            $row['id'],
+            $row['marca'],
+            $row['modelo'],
+            $row['precio'],
+            $row['stock'],
+            $row['imagen'],
+            $row['categoria_id']
+        );
+
+        $productos[] = $producto;
+    }
+
+    return $productos;
+}
+
+
+
+
+
 
     // Crear un producto nuevo
     public function create(Producto $producto)

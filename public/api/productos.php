@@ -23,17 +23,57 @@ function responder(int $codigo, $datos = null): never
     exit;
 }
 
-
-function requiereAdmin($user): void
+function leerJson(): array
 {
-    if (!$user || $user->rol !== 'admin') {
-        header('WWW-Authenticate: Basic realm="API Relojes"');
+    $cuerpo = file_get_contents('php://input');
+    $datos = json_decode($cuerpo, true);
 
-        responder(401, [
-            'error' => 'Debes iniciar sesión como administrador'
-        ]);
+    if (!is_array($datos)) {
+        responder(400, ['error' => 'El cuerpo de la petición debe ser un JSON válido']);
     }
+
+    return $datos;
 }
+
+
+function validarProducto(array $d): array
+{
+    $errores = [];
+
+    if (empty($d['marca']) || !is_string($d['marca'])) {
+        $errores['marca'] = 'La marca es obligatoria y debe ser un texto';
+    }
+
+    if (empty($d['modelo']) || !is_string($d['modelo'])) {
+        $errores['modelo'] = 'El modelo es obligatorio y debe ser un texto';
+    }
+
+    if (!isset($d['precio']) || !is_numeric($d['precio']) || $d['precio'] < 0) {
+        $errores['precio'] = 'El precio debe ser un número mayor o igual a cero';
+    }
+
+    if (!isset($d['stock']) || filter_var($d['stock'], FILTER_VALIDATE_INT) === false || $d['stock'] < 0) {
+        $errores['stock'] = 'El stock debe ser un entero mayor o igual a cero';
+    }
+
+    if (
+        isset($d['categoria_id']) &&
+        $d['categoria_id'] !== null &&
+        !\Ramsey\Uuid\Uuid::isValid($d['categoria_id'])
+    ) {
+        $errores['categoria_id'] = 'La categoría debe tener un UUID válido';
+    }
+
+    return $errores;
+}
+
+
+
+
+
+
+
+
 
 
 
@@ -148,11 +188,92 @@ try {
             }
 
             // GET sin id -> obtener todos los productos
-            $buscar = $_GET['buscar'] ?? null;
+            $buscar = trim($_GET['buscar'] ?? '');
 
-            $productos = $productosService->findAll();
+            if ($buscar !== '') {
+             $productos = $productosService->search($buscar);
+            } else {
+             $productos = $productosService->findAll();
+            }
 
             responder(200, array_map('productoToArray', $productos));
+            break;
+
+            case 'POST':
+            $user = autenticar($usersService);
+            exigirAdmin($user);
+
+            $datos = leerJson();
+            $errores = validarProducto($datos);
+
+            if (!empty($errores)) {
+            responder(422, ['errores' => $errores]);
+            }
+
+            $producto = new Producto();
+            $producto->marca = $datos['marca'];
+            $producto->modelo = $datos['modelo'];
+            $producto->precio = $datos['precio'];
+            $producto->stock = $datos['stock'];
+            $producto->categoriaId = $datos['categoria_id'] ?? null;
+
+            $idNuevo = $productosService->create($producto);
+            $productoCreado = $productosService->findById($idNuevo);
+
+            responder(201, productoToArray($productoCreado));
+            break;
+
+            case 'PUT':
+            $user = autenticar($usersService);
+            exigirAdmin($user);
+
+            if ($id === null) {
+            responder(400, ['error' => 'Debes indicar el id del producto']);
+        }
+
+            $producto = $productosService->findById($id);
+
+            if (!$producto) {
+            responder(404, ['error' => "No existe el producto con id $id"]);
+        }
+
+            $datos = leerJson();
+            $errores = validarProducto($datos);
+
+            if (!empty($errores)) {
+            responder(422, ['errores' => $errores]);
+        }
+
+            $producto->marca = $datos['marca'];
+            $producto->modelo = $datos['modelo'];
+            $producto->precio = $datos['precio'];
+            $producto->stock = $datos['stock'];
+            $producto->categoriaId = $datos['categoria_id'] ?? null;
+
+            $productosService->update($producto);
+
+            $productoActualizado = $productosService->findById($id);
+
+            responder(200, productoToArray($productoActualizado));
+            break;
+
+            case 'DELETE':
+            $user = autenticar($usersService);
+            exigirAdmin($user);
+
+            if ($id === null) {
+            responder(400, ['error' => 'Debes indicar el id del producto']);
+            }
+
+            $producto = $productosService->findById($id);
+
+            if (!$producto) {
+            responder(404, ['error' => "No existe el producto con id $id"]);
+            }
+
+            $productosService->delete($id);
+
+            responder(204);
             break;
 
         default:
