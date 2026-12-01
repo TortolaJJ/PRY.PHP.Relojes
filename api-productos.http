@@ -45,7 +45,7 @@ Authorization: Basic user:mala
 ### 08 Crear como ADMIN -> 201  (el id del producto creado se guarda en {{nuevo.response.body.$.id}})
 # @name nuevo
 POST {{baseUrl}}
-Authorization: Basic admin:Admin1
+Authorization: Basic admin:Relojes2026
 Content-Type: application/json
 
 {
@@ -71,7 +71,7 @@ Content-Type: application/json
 
 ### 11 Datos no válidos -> 422
 POST {{baseUrl}}
-Authorization: Basic admin:Admin1
+Authorization: Basic admin:Relojes2026
 Content-Type: application/json
 
 {   "marca": "",
@@ -81,7 +81,7 @@ Content-Type: application/json
 
 ### 12 Cuerpo que no es JSON -> 400
 POST {{baseUrl}}
-Authorization: Basic admin:Admin1
+Authorization: Basic admin:Relojes2026
 Content-Type: application/json
 
 esto no es JSON
@@ -92,7 +92,7 @@ esto no es JSON
 
 ### 13 Modificar como ADMIN -> 200
 PUT {{baseUrl}}?id={{nuevo.response.body.$.id}}
-Authorization: Basic admin:Admin1
+Authorization: Basic admin:Relojes2026
 Content-Type: application/json
 
 {
@@ -105,14 +105,14 @@ Content-Type: application/json
 
 ### 14 Modificar sin id -> 400
 PUT {{baseUrl}}
-Authorization: Basic admin:Admin1
+Authorization: Basic admin:Relojes2026
 Content-Type: application/json
 
 {}
 
 ### 15 Modificar inexistente -> 404
 PUT {{baseUrl}}?id=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
-Authorization: Basic admin:Admin1
+Authorization: Basic admin:Relojes2026
 Content-Type: application/json
 
 {}
@@ -134,11 +134,11 @@ Authorization: Basic user:User1
 
 ### 18 Eliminar como ADMIN -> 204 (sin cuerpo)
 DELETE {{baseUrl}}?id={{nuevo.response.body.$.id}}
-Authorization: Basic admin:Admin1
+Authorization: Basic admin:Relojes2026
 
 ### 19 Eliminar otra vez -> 404
 DELETE {{baseUrl}}?id={{nuevo.response.body.$.id}}
-Authorization: Basic admin:Admin1
+Authorization: Basic admin:Relojes2026
 
 #####################################################################
 #  5. OTROS
@@ -146,3 +146,88 @@ Authorization: Basic admin:Admin1
 
 ### 20 Método no permitido -> 405 (fíjate en la cabecera Allow)
 OPTIONS {{baseUrl}}
+
+#####################################################################
+#  6. MODIFICAR PARCIALMENTE (PATCH)
+#####################################################################
+
+### 21 Modificar solo el precio del Casio G-Shock como ADMIN -> 200
+PATCH http://localhost:8080/api/productos.php?id=32bd11bb-4a49-44d4-b847-1a6c141547a9
+Authorization: Basic admin:Relojes2026
+Content-Type: application/json
+
+{
+    "precio": 125.00
+}
+
+### 22 Comprobar el producto después del PATCH -> 200
+GET http://localhost:8080/api/productos.php?id=32bd11bb-4a49-44d4-b847-1a6c141547a9
+Authorization: Basic user:User1
+
+### 23 Intentar modificar como USER -> 403
+PATCH http://localhost:8080/api/productos.php?id=32bd11bb-4a49-44d4-b847-1a6c141547a9
+Authorization: Basic user:User1
+Content-Type: application/json
+
+{
+    "precio": 150.00
+}
+
+### 24 PATCH sin ID -> 400
+PATCH http://localhost:8080/api/productos.php
+Authorization: Basic admin:Relojes2026
+Content-Type: application/json
+
+{
+    "precio": 150.00
+}
+
+### 25 PATCH producto inexistente -> 404
+PATCH http://localhost:8080/api/productos.php?id=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+Authorization: Basic admin:Relojes2026
+Content-Type: application/json
+
+{
+    "precio": 150.00
+}
+
+### 26 PATCH con datos no válidos -> 422
+PATCH http://localhost:8080/api/productos.php?id=32bd11bb-4a49-44d4-b847-1a6c141547a9
+Authorization: Basic admin:Relojes2026
+Content-Type: application/json
+
+{
+    "precio": -50
+}
+
+#####################################################################
+#  7. COMPROBAR EL BORRADO DE LA IMAGEN
+#####################################################################
+
+### 27 Eliminar producto temporal como ADMIN -> 204
+DELETE http://localhost:8080/api/productos.php?id=faf0b442-8efe-4786-8ad0-b8dac5d4b71a
+Authorization: Basic admin:Relojes2026
+
+#####################################################################
+#  8. CONSULTAR CATEGORÍAS
+#####################################################################
+
+### 28 Listar todas las categorías -> 200
+GET http://localhost:8080/api/categorias.php
+
+### 29 Buscar categoría Deportivo -> 200
+GET http://localhost:8080/api/categorias.php?nombre=Deportivo
+
+### 30 Buscar categoría inexistente -> 404
+GET http://localhost:8080/api/categorias.php?nombre=LujoInexistente
+
+### 31 Método no permitido en categorías -> 405
+POST http://localhost:8080/api/categorias.php
+
+#####################################################################
+#  9. URLS AMIGABLES (PRETTY URLS)
+#####################################################################
+
+### 32 Consultar Casio mediante URL amigable -> 200
+GET http://localhost:8080/api/productos/32bd11bb-4a49-44d4-b847-1a6c141547a9
+Authorization: Basic user:User1

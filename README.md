@@ -134,7 +134,7 @@ La base de datos de desarrollo se llama `testdb`. Comprueba en `docker-compose.y
 4. Introduce el usuario y la contraseña configurados para PostgreSQL y selecciona `testdb`.
 5. Entra en la base de datos y utiliza la opción **Importar** para cargar el volcado SQL incluido en el repositorio.
 
-**Archivo SQL:** `PENDIENTE_INDICAR_RUTA_Y_NOMBRE_DEL_VOLCADO.sql`. Debe incluir la estructura y, si procede, los datos iniciales de las tablas `usuarios`, `categorias` y `productos`. Si el repositorio todavía no contiene un volcado SQL, créalo desde la base de datos de desarrollo y añádelo al repositorio antes de entregar el proyecto.
+**Archivo SQL:** `database/init.sql`. Este archivo crea las tablas `usuarios`, `categorias` y `productos`, inserta las cuatro categorías y los diez relojes del catálogo, y crea las cuentas de administrador y usuario normal.
 
 ### 6. Abrir la aplicación
 

@@ -1,152 +1,290 @@
-# API REST de productos en PHP puro
+# API REST de productos en PHP puro – Tienda de Relojes
 
-Guía para la profesora y para el alumnado de 2º DAW (DWES).
+Documentación de la API REST desarrollada para el proyecto de tienda de relojes de 2º DAW (DWES).
 
 ## 1. Qué hemos añadido
 
-Un único archivo nuevo, sin tocar nada del proyecto:
+La API permite consultar, crear, modificar y eliminar productos de la tienda mediante peticiones HTTP y respuestas JSON.
 
-```
+Archivos principales:
+
+```text
 public/
 └── api/
-    └── productos.php   ← la API
+    ├── productos.php
+    ├── categorias.php
+    └── .htaccess
+
+api-productos.http
+README-API.md
 ```
 
-La API **reutiliza** las clases que ya existen en el proyecto:
+La API reutiliza las clases y servicios existentes en el proyecto:
 
-| Clase | Para qué la usa la API |
+| Clase | Función |
 |---|---|
-| `Config::getInstance()->db` | Conexión PDO (Singleton) |
-| `ProductosService` | `findAllWithCategoryName()`, `findById()`, `save()`, `update()`, `deleteById()` |
-| `UsersService` | `authenticate()` para comprobar usuario y contraseña |
-| `Producto` / `User` | Modelos con `__get` / `__set` |
+| `Config` | Obtener la conexión PDO mediante `getDb()` |
+| `ProductosService` | Consultar, buscar, crear, modificar y eliminar productos |
+| `CategoriasService` | Consultar todas las categorías y buscar por nombre |
+| `UsersService` | Comprobar las credenciales de los usuarios |
+| `Producto` | Representar los productos de la tienda |
+| `Categoria` | Representar las categorías |
 
-**Idea clave para clase:** la web y la API usan la misma lógica (servicios y modelos). Solo cambia la *presentación*: la web devuelve **HTML** y la API devuelve **JSON**.
+La web y la API utilizan los mismos servicios y modelos. La diferencia es que la web presenta HTML y la API devuelve JSON.
 
-> La API sigue la estructura del proyecto: páginas en `public/` y clases en `src/`. Como está en `public/api/`, la raíz del proyecto queda dos niveles por encima (`__DIR__ . '/../../'`).
+## 2. Endpoints de productos
 
-## 2. Endpoints
+La API utiliza identificadores UUID para los productos.
 
-Los permisos son los mismos que en la web (tabla de «1. Objetivo del Proyecto»).
-
-| Método | URL | Acción | Permiso | Respuesta correcta |
+| Método | URL | Acción | Permisos | Respuesta |
 |---|---|---|---|---|
-| GET | `/api/productos.php` | Listar todos | Invitado | 200 + array JSON |
-| GET | `/api/productos.php?buscar=nike` | Listar filtrando por marca/modelo | Invitado | 200 |
-| GET | `/api/productos.php?id=3` | Ver uno | USER o ADMIN | 200 / 404 |
-| POST | `/api/productos.php` | Crear | ADMIN | 201 + producto creado (con su `id`) |
-| PUT | `/api/productos.php?id=3` | Modificar (todos los campos) | ADMIN | 200 |
-| DELETE | `/api/productos.php?id=3` | Eliminar | ADMIN | 204 (sin cuerpo) |
+| GET | `/api/productos.php` | Listar productos | Invitado | 200 |
+| GET | `/api/productos.php?buscar=casio` | Buscar por marca o modelo | Invitado | 200 |
+| GET | `/api/productos.php?id=UUID` | Consultar un producto | USER o ADMIN | 200 / 404 |
+| POST | `/api/productos.php` | Crear un producto | ADMIN | 201 |
+| PUT | `/api/productos.php?id=UUID` | Modificar todos los campos | ADMIN | 200 |
+| PATCH | `/api/productos.php?id=UUID` | Modificar parcialmente | ADMIN | 200 |
+| DELETE | `/api/productos.php?id=UUID` | Eliminar un producto y su imagen | ADMIN | 204 |
 
-### Formato del JSON para POST y PUT
+### Formato JSON para POST y PUT
 
 ```json
 {
-  "marca": "Puma",
-  "modelo": "Speed",
-  "descripcion": "Zapatilla de running",
-  "precio": 49.90,
-  "stock": 7,
-  "categoria_id": "d69cf3db-b77d-4181-b3cd-5ca8107fb6a9"
+  "marca": "Seiko",
+  "modelo": "Presage Cocktail Time",
+  "precio": 450.00,
+  "stock": 5,
+  "categoria_id": "6f604890-3468-4d10-a0de-21e455882394"
 }
 ```
 
-`marca`, `modelo`, `precio` y `stock` son obligatorios. `descripcion` y `categoria_id` son opcionales.
+Los campos `marca`, `modelo`, `precio` y `stock` son obligatorios. `categoria_id` es opcional.
 
-## 3. Códigos de estado HTTP que usa la API
+El modelo de producto no utiliza un campo `descripcion`.
+
+### Formato JSON para PATCH
+
+PATCH permite modificar únicamente los campos indicados, sin tener que enviar el producto completo.
+
+Por ejemplo, para modificar solo el precio:
+
+```json
+{
+  "precio": 125.00
+}
+```
+
+Los campos modificables son `marca`, `modelo`, `precio`, `stock` y `categoria_id`.
+
+## 3. Endpoint de categorías
+
+Archivo: `public/api/categorias.php`.
+
+| Método | URL | Acción | Permisos | Respuesta |
+|---|---|---|---|---|
+| GET | `/api/categorias.php` | Listar todas las categorías | Invitado | 200 |
+| GET | `/api/categorias.php?nombre=Deportivo` | Buscar por nombre | Invitado | 200 / 404 |
+
+El endpoint reutiliza los métodos `findAll()` y `findByName()` de `CategoriasService`.
+
+Las categorías de la tienda son:
+
+- Automático
+- Clásico
+- Deportivo
+- Elegante
+
+## 4. Autenticación y permisos
+
+La API utiliza autenticación HTTP Basic.
+
+Cada petición protegida debe incluir las credenciales del usuario.
+
+Usuarios de prueba:
+
+| Usuario | Contraseña | Rol |
+|---|---|---|
+| admin | Relojes2026 | ADMIN |
+| user | User1 | USER |
+
+Permisos:
+
+- Los invitados pueden listar y buscar productos y categorías.
+- Los usuarios USER y ADMIN pueden consultar el detalle de un producto.
+- Solo los usuarios ADMIN pueden crear, modificar o eliminar productos.
+
+La API responde:
+
+- `401 Unauthorized`: faltan las credenciales o son incorrectas.
+- `403 Forbidden`: el usuario está autenticado, pero no tiene permisos suficientes.
+
+La autenticación Basic envía las credenciales codificadas en Base64, pero Base64 no es cifrado. En producción debe utilizarse HTTPS.
+
+## 5. Códigos de estado HTTP
 
 | Código | Significado | Cuándo aparece |
 |---|---|---|
-| 200 OK | Todo bien | GET y PUT correctos |
-| 201 Created | Recurso creado | POST correcto |
-| 204 No Content | Hecho, sin nada que devolver | DELETE correcto |
-| 400 Bad Request | Petición mal formada | JSON inválido, id no numérico, falta el id |
-| 401 Unauthorized | No autenticado | Ver detalle, crear, modificar o eliminar sin credenciales o con contraseña incorrecta |
-| 403 Forbidden | Autenticado pero sin permisos | Usuario USER intentando crear, modificar o eliminar |
-| 404 Not Found | No existe | Producto inexistente |
-| 405 Method Not Allowed | Método no soportado | OPTIONS, etc. (y PATCH si no lo has programado) |
-| 422 Unprocessable Entity | Datos no válidos | Falla la validación (es el mismo código que usará Laravel) |
-| 500 Internal Server Error | Error del servidor | Fallo de BD u otro error inesperado |
+| 200 | OK | Consultas y modificaciones correctas |
+| 201 | Created | Creación correcta de un producto |
+| 204 | No Content | Eliminación correcta |
+| 400 | Bad Request | JSON inválido, identificador incorrecto o falta el ID |
+| 401 | Unauthorized | Credenciales ausentes o incorrectas |
+| 403 | Forbidden | Usuario sin permisos de administrador |
+| 404 | Not Found | Producto o categoría inexistente |
+| 405 | Method Not Allowed | Método HTTP no permitido |
+| 422 | Unprocessable Entity | Datos que no superan la validación |
+| 500 | Internal Server Error | Error inesperado del servidor |
 
-## 4. Cómo funciona el código, paso a paso
+Todas las respuestas de la API se devuelven en formato JSON, con su correspondiente código HTTP.
 
-1. **Rutas y `require_once`**: carga el autoload de Composer, `Config` y los servicios.
-2. **Cabecera** `Content-Type: application/json`: avisa al cliente de que la respuesta es JSON.
-3. **Funciones auxiliares**:
-   - `responder($codigo, $datos)`: pone el código con `http_response_code()`, hace `json_encode()` y termina.
-   - `productoToArray()`: convierte el objeto `Producto` en un array. Hace falta porque `json_encode()` **no ve las propiedades privadas**.
-   - `leerJson()`: lee el cuerpo con `file_get_contents('php://input')`. **Importante:** cuando el cliente envía JSON, `$_POST` llega vacío.
-   - `validarProducto()`: devuelve un array de errores por campo.
-   - `autenticar()`: autenticación **HTTP Basic** (`$_SERVER['PHP_AUTH_USER']` y `PHP_AUTH_PW`) con `UsersService::authenticate()`. Devuelve el `User` o responde 401.
-   - `exigirAdmin()`: comprueba que el `User` tenga el rol `ADMIN`; si no, responde 403.
-4. **Servicios**: los mismos objetos que usa `index.php`.
-5. **Método e id**: `$_SERVER['REQUEST_METHOD']` y `$_GET['id']` validado con `filter_var()`.
-6. **Enrutador** (`switch`): cada método HTTP es una operación del CRUD.
-7. **`try/catch` general**: si algo falla, se responde 500 **sin mostrar el error interno** (seguridad).
+## 6. Ampliaciones obligatorias
 
-### ¿Por qué HTTP Basic y no la sesión?
+### 6.1. PATCH: modificación parcial
 
-Una API REST es **sin estado** (*stateless*): cada petición lleva sus credenciales y no depende de una sesión ni de cookies. Así se puede probar fácilmente con REST Client o `curl`. En Laravel, este papel lo hará **Sanctum** con tokens.
+Se ha implementado el método PATCH para modificar solamente los campos enviados en el cuerpo JSON.
 
-> Basic Auth envía usuario y contraseña en cada petición (en Base64, que **no es cifrado**). En producción solo debe usarse con **HTTPS**.
+Se comprueban los campos permitidos y se validan sus valores antes de actualizar el producto.
 
-## 5. Probar la API
+### 6.2. Eliminación de imágenes
 
-URL base con el entorno Docker del proyecto: `http://localhost:8080/api/productos.php`
+Al eliminar un producto mediante DELETE, la API también elimina el archivo de imagen asociado, si existe.
 
-### Con curl (Windows: usar `curl.exe` en PowerShell)
+Se utiliza `basename()` para obtener el nombre del archivo y `unlink()` para eliminarlo de `public/uploads/`.
 
-```bash
-# Listar
-curl http://localhost:8080/api/productos.php
+Se ha comprobado mediante una prueba con un producto temporal que se eliminan tanto el registro de la base de datos como su imagen física.
 
-# Buscar
-curl "http://localhost:8080/api/productos.php?buscar=nike"
+### 6.3. API de categorías
 
-# Ver uno (requiere login)
-curl -u user:User1 "http://localhost:8080/api/productos.php?id=1"
+Se ha creado `public/api/categorias.php`.
 
-# Crear (admin)
-curl -u admin:Admin1 -X POST http://localhost:8080/api/productos.php \
-  -H "Content-Type: application/json" \
-  -d '{"marca":"Puma","modelo":"Speed","precio":49.9,"stock":7}'
+Permite:
+- Obtener todas las categorías.
+- Buscar una categoría mediante el parámetro `nombre`.
+- Devolver 404 cuando no existe la categoría.
+- Devolver 405 cuando se utiliza un método distinto de GET.
 
-# Modificar (admin)
-curl -u admin:Admin1 -X PUT "http://localhost:8080/api/productos.php?id=6" \
-  -H "Content-Type: application/json" \
-  -d '{"marca":"Puma","modelo":"Speed 2","precio":59.9,"stock":3}'
+Se reutiliza `CategoriasService`, sin duplicar consultas SQL en el endpoint.
 
-# Eliminar (admin)
-curl -u admin:Admin1 -X DELETE "http://localhost:8080/api/productos.php?id=6"
+### 6.4. URLs amigables (Pretty URLs)
+
+Se ha creado `public/api/.htaccess` con reglas de `mod_rewrite`.
+
+Permite consultar un producto mediante:
+
+```text
+http://localhost:8080/api/productos/UUID
 ```
 
-Usuarios de prueba del `init.sql`: `admin` / `Admin1` (rol ADMIN) y `user` / `User1` (solo USER, para comprobar el 403).
+Esta dirección equivale a:
 
-### Con REST Client (VS Code)
+```text
+http://localhost:8080/api/productos.php?id=UUID
+```
 
-Instalad la extensión **REST Client** (Huachao Mao), abrid `api-productos.http` y pulsad **Send Request** encima de cada petición. Lanzad primero la 08 (crear): las de modificar y eliminar usan su id con `{{nuevo.response.body.$.id}}`.
+Las rutas anteriores siguen funcionando.
 
-## 6. Notas para adaptar al proyecto de cada alumno
+## 7. Cómo probar la API
 
-- Los nombres de las propiedades del modelo (`marca`, `modelo`, `categoriaId`, `categoriaNombre`, `createdAt`...) son los del enunciado. Si un alumno ha usado otros, debe cambiarlos en `productoToArray()` y en los bloques POST/PUT.
-- En POST se usa `new Producto()` sin parámetros: el constructor del modelo debe tener todos sus parámetros con valor por defecto (como en el ejemplo de `Categoria`).
-- En la versión base, `DELETE` borra el registro pero **no** la imagen subida (`delete.php` sí lo hace). Borrarla es la ampliación 2.
-- Si `PHP_AUTH_USER` llega vacío en algún servidor (por ejemplo, PHP-FPM), se puede añadir a `public/.htaccess`:
-  `SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1`
-  En la imagen `php:8.2-apache` del Docker del proyecto funciona sin cambios.
+### Con Docker
 
-## 7. Ampliaciones
+El proyecto se ejecuta mediante Docker Compose.
 
-Obligatorias (forman parte de la nota):
+- API: `http://localhost:8080`
+- Adminer: `http://localhost:8082`
 
-1. Añadir `PATCH` para modificar solo algunos campos (por ejemplo, el stock).
-2. Borrar la imagen física al hacer DELETE.
-3. Crear `api/categorias.php` con GET (listado y `?nombre=`).
-4. URLs "bonitas" (`/api/productos/3`) con `.htaccess` y `mod_rewrite`.
+### Con REST Client en Visual Studio Code
 
-Voluntarias (JavaScript, módulo Desarrollo Web en Entorno Cliente; no forman parte de la nota de DWES):
+Se utiliza la extensión REST Client de Huachao Mao.
 
-5. Un cliente JavaScript con `fetch()` que consuma la API (`cliente-api.html`).
-6. Una app para el móvil que use la API (`app-movil.html`).
+1. Abrir el archivo `api-productos.http`.
+2. Pulsar `Send Request` encima de cada petición.
+3. Consultar el código HTTP, las cabeceras y la respuesta JSON.
 
-Las soluciones (código completo y ampliaciones) se publican en Aules, en un recurso aparte, después de la fecha de entrega.
+El archivo contiene las pruebas de los endpoints de productos, categorías, PATCH, eliminación de imágenes y URLs amigables.
+
+### Ejemplos con curl
+
+Listar productos:
+
+```bash
+curl http://localhost:8080/api/productos.php
+```
+
+Buscar relojes Casio:
+
+```bash
+curl "http://localhost:8080/api/productos.php?buscar=casio"
+```
+
+Consultar un producto como usuario:
+
+```bash
+curl -u user:User1 "http://localhost:8080/api/productos.php?id=14ac3699-4c40-4dd5-9910-058048cd7a9d"
+```
+
+Consultar categorías:
+
+```bash
+curl http://localhost:8080/api/categorias.php
+```
+
+Buscar una categoría:
+
+```bash
+curl "http://localhost:8080/api/categorias.php?nombre=Deportivo"
+```
+
+## 8. Pruebas realizadas
+
+Las peticiones están documentadas en `api-productos.http`.
+
+| Nº | Prueba | Resultado esperado | Resultado obtenido |
+|---|---|---|---|
+| 01 | Listar productos como invitado | 200 | Correcto |
+| 02 | Buscar Casio | 200 | Correcto |
+| 03 | Consultar detalle sin autenticación | 401 | Correcto |
+| 04 | Consultar detalle como USER | 200 | Correcto |
+| 05 | Consultar producto inexistente | 404 | Correcto |
+| 06 | Identificador incorrecto | 400 | Correcto |
+| 07 | Contraseña incorrecta | 401 | Correcto |
+| 08 | Crear producto como ADMIN | 201 | Correcto |
+| 09 | Crear producto como USER | 403 | Correcto |
+| 10 | Crear producto sin autenticación | 401 | Correcto |
+| 11 | Crear producto con datos no válidos | 422 | Correcto |
+| 12 | Crear producto con JSON inválido | 400 | Correcto |
+| 13 | Modificar producto con PUT | 200 | Correcto |
+| 14 | PUT sin ID | 400 | Correcto |
+| 15 | PUT de producto inexistente | 404 | Correcto |
+| 16 | PUT como USER | 403 | Correcto |
+| 17 | DELETE como USER | 403 | Correcto |
+| 18 | DELETE como ADMIN | 204 | Correcto |
+| 19 | Eliminar de nuevo el mismo producto | 404 | Correcto |
+| 20 | Método OPTIONS no permitido | 405 | Correcto |
+| 21 | PATCH como ADMIN | 200 | Correcto |
+| 22 | Comprobar los datos tras PATCH | 200 | Correcto |
+| 23 | PATCH como USER | 403 | Correcto |
+| 24 | PATCH sin ID | 400 | Correcto |
+| 25 | PATCH de producto inexistente | 404 | Correcto |
+| 26 | PATCH con precio negativo | 422 | Correcto |
+| 27 | DELETE de producto temporal con imagen | 204 | Correcto |
+| 28 | Listar categorías | 200 | Correcto |
+| 29 | Buscar categoría existente | 200 | Correcto |
+| 30 | Buscar categoría inexistente | 404 | Correcto |
+| 31 | POST en categorías | 405 | Correcto |
+| 32 | Consultar producto mediante URL amigable | 200 | Correcto |
+
+## 9. Catálogo de la tienda
+
+La tienda utiliza una temática de relojes y dispone de:
+
+- Cuatro categorías.
+- Diez productos.
+- Imágenes asociadas a los productos.
+
+Las imágenes se almacenan en `public/uploads/`.
+
+## 10. Repositorio GitHub
+
+Repositorio del proyecto:
+
+https://github.com/TortolaJJ/PRY.PHP.Relojes
